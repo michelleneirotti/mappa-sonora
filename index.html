@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mappa sonora</title>
+<style>
+:root{--bg:#1e1c19;--panel:#2a2723;--ink:#ece6d8;--muted:#a79f8e;--accent:#e0b04a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;line-height:1.5}
+main{max-width:980px;margin:0 auto;padding:24px 16px 40px}
+h1{font-size:1.5rem;font-weight:600;margin:0 0 4px}
+.sotto{color:var(--muted);margin:0 0 18px}
+#mappa{position:relative;line-height:0;border-radius:4px;overflow:hidden}
+#mappa img{width:100%;height:auto;display:block}
+.punto{position:absolute;width:7.2%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid transparent;background:transparent;cursor:pointer;padding:0}
+.punto:hover{border-color:rgba(224,176,74,.6)}
+.punto:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.punto.attivo{border-color:var(--accent);box-shadow:0 0 0 4px rgba(224,176,74,.25)}
+.punto.suona{animation:pulsa 1.4s ease-in-out infinite}
+@keyframes pulsa{50%{box-shadow:0 0 0 10px rgba(224,176,74,.08)}}
+@media (prefers-reduced-motion:reduce){.punto.suona{animation:none}}
+#lettore{background:var(--panel);margin-top:14px;padding:14px 16px;border-radius:4px;min-height:84px}
+#titolo{font-size:1.1rem;margin:0 0 8px}
+#msg{color:var(--muted);margin:0}
+#msg.errore{color:#f0a58a}
+audio{width:100%;margin-top:8px}
+.etichetta{color:var(--muted);margin:12px 0 0;font-size:.95rem}
+.con-marcatori .punto{width:max(5%,30px);background:rgba(30,28,25,.88);border-color:var(--accent)}
+.con-marcatori .punto::before{content:"";position:absolute;left:54%;top:50%;transform:translate(-50%,-50%);border-style:solid;border-width:.42em 0 .42em .7em;border-color:transparent transparent transparent var(--accent);font-size:min(1.6vw,16px)}
+.con-marcatori .punto.suona::before{border-width:.42em .22em;border-color:var(--accent);border-style:solid;width:.9em;height:.9em;box-sizing:border-box;border-radius:1px;background:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<h1>Mappa sonora</h1>
+<p class="sotto">Tocca un punto sulla mappa per ascoltare la registrazione.</p>
+<div id="mappa"><img alt="Mappa con i punti di registrazione del paesaggio sonoro" src="mappa.png"></div>
+<section id="lettore" aria-live="polite">
+ <h2 id="titolo">Nessun punto selezionato</h2>
+ <p id="msg">Scegli uno dei punti per iniziare.</p>
+ <p id="etichetta1" class="etichetta" hidden>Audio 1</p>
+ <audio id="audio" controls hidden></audio>
+ <p id="etichetta2" class="etichetta" hidden>Audio 2</p>
+ <audio id="audio2" controls hidden></audio>
+</section>
+</main>
+<script>
+// Per modificare titoli, file audio o posizioni dei punti, cambia questa lista.
+// x e y sono percentuali della larghezza e dell’altezza della mappa.
+// Metti false se la tua immagine ha già disegnati i marcatori.
+const MARCATORI_VISIBILI = true;
+const PUNTI = [
+{
+ "titolo": "Zona 4 - Viale Aulico e accesso monumentale",
+ "file": "punto1.wav",
+ "file2": "punto1a.wav",
+ "x": 17.03,
+ "y": 21.57
+},
+{
+ "titolo": "Zona 3 - Giardino ad anfiteatro",
+ "file": "punto2.wav",
+"file2": "punto2a.wav",
+ "x": 68.58,
+ "y": 25.25
+},
+{
+ "titolo": "Zona 2 - Esedra e vasca ornamentale",
+ "file": "punto3.wav",
+"file2": "punto3a.wav",
+ "x": 54.02,
+ "y": 46.57
+},
+{
+ "titolo": "Zona 5 - Bosco dei Camillini",
+ "file": "punto4.wav",
+ "x": 85.91,
+ "y": 62.75
+},
+{
+ "titolo": "Zona 1 - Corte d’Onore",
+ "file": "punto5.wav",
+"file2": "punto5a.wav",
+ "x": 29.88,
+ "y": 71.81
+}
+];
+const mappa = document.getElementById('mappa');
+const audio = document.getElementById('audio');
+const audio2 = document.getElementById('audio2');
+const etichetta1 = document.getElementById('etichetta1');
+const etichetta2 = document.getElementById('etichetta2');
+const titolo = document.getElementById('titolo');
+const msg = document.getElementById('msg');
+const bottoni = [];
+if (MARCATORI_VISIBILI) mappa.classList.add('con-marcatori');
+let corrente = -1;
+PUNTI.forEach((p, i) => {
+ const b = document.createElement('button');
+ b.className = 'punto';
+ b.style.left = p.x + '%';
+ b.style.top = p.y + '%';
+ b.setAttribute('aria-label', p.titolo + (p.file2 ? ': ascolta le registrazioni' : ': ascolta la registrazione'));
+ b.addEventListener('click', () => seleziona(i));
+ mappa.appendChild(b);
+ bottoni.push(b);
+});
+function seleziona(i) {
+ if (i === corrente) {
+   if (!audio.paused || !audio2.paused) {
+     audio.pause();
+     audio2.pause();
+   } else {
+     audio.play().catch(() => {});
+   }
+   return;
+ }
+ corrente = i;
+ bottoni.forEach((b, k) => b.classList.toggle('attivo', k === i));
+ bottoni.forEach(b => b.classList.remove('suona'));
+ titolo.textContent = PUNTI[i].titolo;
+ msg.textContent = '';
+ msg.className = '';
+ audio.hidden = false;
+ audio.src = PUNTI[i].file;
+ if (PUNTI[i].file2) {
+   etichetta1.hidden = false;
+   etichetta2.hidden = false;
+   audio2.hidden = false;
+   audio2.src = PUNTI[i].file2;
+ } else {
+   etichetta1.hidden = true;
+   etichetta2.hidden = true;
+   audio2.pause();
+   audio2.hidden = true;
+ }
+ audio.play().catch(() => {});
+}
+function aggiornaSuona() {
+ const staSuonando = !audio.paused || !audio2.paused;
+ bottoni.forEach((b, k) => b.classList.toggle('suona', staSuonando && k === corrente));
+}
+audio.addEventListener('play', () => { audio2.pause(); aggiornaSuona(); });
+audio2.addEventListener('play', () => { audio.pause(); aggiornaSuona(); });
+[audio, audio2].forEach(a => {
+ a.addEventListener('pause', aggiornaSuona);
+ a.addEventListener('ended', aggiornaSuona);
+});
+audio.addEventListener('error', () => {
+ if (corrente < 0) return;
+ audio.hidden = true;
+ etichetta1.hidden = true;
+ msg.className = 'errore';
+ msg.textContent = 'Non trovo il file ' + PUNTI[corrente].file + '. Mettilo nella stessa cartella di questa pagina.';
+});
+audio2.addEventListener('error', () => {
+ if (corrente < 0 || !PUNTI[corrente].file2) return;
+ audio2.hidden = true;
+ etichetta2.hidden = true;
+ msg.className = 'errore';
+ msg.textContent = 'Non trovo il file ' + PUNTI[corrente].file2 + '. Mettilo nella stessa cartella di questa pagina.';
+});
+</script>
+</body>
